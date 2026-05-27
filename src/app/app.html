@@ -1,0 +1,587 @@
+<div class="min-h-screen bg-slate-950 flex flex-col">
+  <!-- Top Navigation Header -->
+  <header class="border-b border-slate-800 bg-slate-900/60 backdrop-blur-md px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between sticky top-0 z-50">
+    <div class="flex items-center space-x-3 mb-2 md:mb-0">
+      <div class="h-9 w-9 bg-brand-600 rounded-lg flex items-center justify-center shadow-lg shadow-brand-500/20">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5 text-white">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 01-7.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M18.899 18.102A17.933 17.933 0 0021.75 12c0-2.676-.584-5.216-1.632-7.499" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-xl font-bold tracking-tight text-white flex items-center gap-2">
+          ROVI Kitchen AI
+          <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-brand-500/10 text-brand-400 border border-brand-500/20">Active Monitor</span>
+        </h1>
+        <p class="text-xs text-slate-400">Multi-Angle Camera Spatial Fusion & Crowd Analytics</p>
+      </div>
+    </div>
+
+    <!-- Active Simulation Scenario Status -->
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="text-xs bg-slate-800 border border-slate-700 rounded-md px-3 py-1.5 flex items-center gap-2">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+        <span class="text-slate-400">Scenario:</span>
+        <span class="text-slate-200 font-medium font-sans">
+          @if (currentScenario() === 'initial') { Bob Cooking (Initial State) }
+          @else if (currentScenario() === 'transition') { Alice Steps Up (Transition State) }
+          @else { Alice Cooking / Diana Joins (Scenario 2) }
+        </span>
+      </div>
+
+      <!-- Analyze Manual Button -->
+      <button
+        (click)="runAnalyze()"
+        [disabled]="scanStage() === 'scanning'"
+        class="text-xs font-semibold px-4 py-1.5 rounded-md text-white bg-brand-600 hover:bg-brand-500 active:bg-brand-700 disabled:bg-slate-800 disabled:text-slate-500 transition-all flex items-center gap-2 shadow-lg shadow-brand-600/10"
+      >
+        @if (scanStage() === 'scanning') {
+          <svg class="animate-spin h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          Analyzing Feeds...
+        } @else {
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+          Re-Analyze cameras
+        }
+      </button>
+    </div>
+
+    <!-- OWL-ViT detector status banner -->
+    <div class="px-4 py-2 text-xs font-mono border-b border-slate-800 flex items-center gap-3"
+         [class.bg-amber-900]="detectorStatus().state === 'loading'"
+         [class.bg-emerald-900]="detectorStatus().state === 'ready'"
+         [class.bg-red-900]="detectorStatus().state === 'error'"
+         [class.bg-slate-900]="detectorStatus().state === 'idle'">
+      <span class="font-semibold uppercase tracking-wide">OWL-ViT:</span>
+      <span>{{ detectorStatus().message }}</span>
+      @if (detectorStatus().progress !== undefined) {
+        <span class="ml-auto">{{ detectorStatus().progress }}%</span>
+      }
+    </div>
+  </header>
+
+  <!-- Main Content Chassis -->
+  <main class="flex-grow p-4 md:p-6 lg:p-8 grid grid-cols-1 xl:grid-cols-12 gap-6 max-w-[1700px] mx-auto w-full">
+
+    <!-- LEFT SIDE: Viewport & Overlay Controls (xl:col-span-8) -->
+    <div class="xl:col-span-8 flex flex-col space-y-4">
+
+      <!-- Overlay Display Controls Deck -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-2">Detection Filters:</span>
+
+          <!-- Microwaves -->
+          <button
+            (click)="toggleOverlay('microwave')"
+            [class]="showMicrowaves() ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30' : 'bg-slate-800/40 text-slate-500 border-slate-700/50'"
+            class="px-3 py-1 rounded-full text-xs font-semibold border transition-all flex items-center gap-1.5"
+          >
+            <span class="w-1.5 h-1.5 rounded-full" [class]="showMicrowaves() ? 'bg-cyan-400' : 'bg-slate-600'"></span>
+            Microwaves
+          </button>
+
+          <!-- Active Users -->
+          <button
+            (click)="toggleOverlay('user')"
+            [class]="showUsers() ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-slate-800/40 text-slate-500 border-slate-700/50'"
+            class="px-3 py-1 rounded-full text-xs font-semibold border transition-all flex items-center gap-1.5"
+          >
+            <span class="w-1.5 h-1.5 rounded-full" [class]="showUsers() ? 'bg-emerald-400' : 'bg-slate-600'"></span>
+            Operators
+          </button>
+
+          <!-- Waiting Queue -->
+          <button
+            (click)="toggleOverlay('queue')"
+            [class]="showQueue() ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-slate-800/40 text-slate-500 border-slate-700/50'"
+            class="px-3 py-1 rounded-full text-xs font-semibold border transition-all flex items-center gap-1.5"
+          >
+            <span class="w-1.5 h-1.5 rounded-full" [class]="showQueue() ? 'bg-amber-400' : 'bg-slate-600'"></span>
+            Waiting Queue
+          </button>
+
+          <!-- Bystanders -->
+          <button
+            (click)="toggleOverlay('bystander')"
+            [class]="showBystanders() ? 'bg-slate-500/20 text-slate-300 border-slate-500/30' : 'bg-slate-800/40 text-slate-500 border-slate-700/50'"
+            class="px-3 py-1 rounded-full text-xs font-semibold border transition-all flex items-center gap-1.5"
+          >
+            <span class="w-1.5 h-1.5 rounded-full" [class]="showBystanders() ? 'bg-slate-400' : 'bg-slate-600'"></span>
+            Other People
+          </button>
+        </div>
+
+        <!-- Layout Mode Tabs -->
+        <div class="bg-slate-950 p-0.5 rounded-lg border border-slate-800 flex">
+          <button
+            (click)="selectedFeedId.set('all')"
+            [class]="selectedFeedId() === 'all' ? 'bg-slate-800 text-white font-medium' : 'text-slate-400 hover:text-slate-200'"
+            class="px-3 py-1 text-xs rounded-md transition-all"
+          >
+            Split Dual-View
+          </button>
+          <button
+            (click)="selectedFeedId.set('feed-1')"
+            [class]="selectedFeedId() === 'feed-1' ? 'bg-slate-800 text-white font-medium' : 'text-slate-400 hover:text-slate-200'"
+            class="px-3 py-1 text-xs rounded-md transition-all"
+          >
+            Camera 1
+          </button>
+          <button
+            (click)="selectedFeedId.set('feed-2')"
+            [class]="selectedFeedId() === 'feed-2' ? 'bg-slate-800 text-white font-medium' : 'text-slate-400 hover:text-slate-200'"
+            class="px-3 py-1 text-xs rounded-md transition-all"
+          >
+            Camera 2
+          </button>
+        </div>
+      </div>
+
+      <!-- Real-Time Computer Vision Processor Panel -->
+      <div class="bg-gradient-to-r from-slate-900 via-indigo-950/20 to-slate-900 border border-indigo-500/10 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4 shadow-xl">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="text-xs font-bold text-slate-400 uppercase tracking-widest flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded bg-indigo-500 inline-block animate-pulse"></span>
+            Direct Pixel Engine:
+          </span>
+
+          <button
+            (click)="cvMode.set('normal')"
+            [class]="cvMode() === 'normal' ? 'bg-indigo-600 text-white font-semibold' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800 hover:text-slate-200 border-slate-750'"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-mono transition-all border border-transparent"
+          >
+            RGB RAW
+          </button>
+
+          <button
+            (click)="cvMode.set('edges')"
+            [class]="cvMode() === 'edges' ? 'bg-cyan-600 text-white font-semibold border-cyan-500 shadow-lg shadow-cyan-500/20' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800 hover:text-slate-200 border-slate-750'"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-mono transition-all border border-transparent"
+          >
+            CONTOURS (SOBEL)
+          </button>
+
+          <button
+            (click)="cvMode.set('heatmap')"
+            [class]="cvMode() === 'heatmap' ? 'bg-orange-600 text-white font-semibold border-orange-500 shadow-lg shadow-orange-500/20' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800 hover:text-slate-200 border-slate-750'"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-mono transition-all border border-transparent"
+          >
+            THERMAL (IRONBOW)
+          </button>
+
+          <button
+            (click)="cvMode.set('grayscale')"
+            [class]="cvMode() === 'grayscale' ? 'bg-slate-600 text-white font-semibold' : 'bg-slate-800/60 text-slate-400 hover:bg-slate-800 hover:text-slate-200 border-slate-750'"
+            class="px-2.5 py-1.5 rounded-lg text-xs font-mono transition-all border border-transparent"
+          >
+            LUMINANCE (YIQ)
+          </button>
+        </div>
+
+        <div class="text-[10px] text-slate-500 bg-slate-950 px-2 py-0.5 border border-slate-850 rounded font-mono">
+          Canvas.getImageData() API Active
+        </div>
+      </div>
+
+      <!-- feeds panel grid -->
+      <div
+        class="grid gap-6 items-start"
+        [class.grid-cols-1]="selectedFeedId() !== 'all'"
+        [class.md:grid-cols-2]="selectedFeedId() === 'all'"
+      >
+        @for (feed of feeds(); track feed.id) {
+          @if (selectedFeedId() === 'all' || selectedFeedId() === feed.id) {
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col relative group shadow-xl">
+
+              <!-- Feed Header Ribbon -->
+              <div class="px-4 py-3 bg-slate-900/90 border-b border-slate-800/80 flex items-center justify-between">
+                <div class="flex items-center space-x-2.5">
+                  <span class="relative flex h-2.5 w-2.5">
+                    @if (scanStage() === 'scanning') {
+                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                      <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
+                    } @else {
+                      <span class="animate-pulse absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-30"></span>
+                      <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                    }
+                  </span>
+                  <span class="font-semibold text-xs text-white uppercase tracking-wider">{{ feed.name }}</span>
+                </div>
+
+                <div class="flex items-center space-x-1.5">
+                  @if (feedTelemetry()[feed.id]; as telem) {
+                    <span class="text-[9px] text-indigo-400 bg-indigo-500/10 border border-indigo-500/20 px-1.5 py-0.5 rounded font-mono">
+                      YIQ: {{ telem.luminance }} | {{ telem.temp }}
+                    </span>
+                  }
+                  <span class="text-[10px] text-slate-400 font-mono px-2 py-0.5 rounded bg-slate-950 border border-slate-850">
+                    {{ feed.angle }}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Camera Feed Frame with Detection Overlays -->
+              <div class="relative w-full overflow-hidden bg-slate-950 self-center">
+                <!-- Main Frame Image (strictly matching real assets) -->
+                <img
+                  [src]="feed.imageUrl"
+                  [attr.data-feed-id]="feed.id"
+                  [alt]="feed.name + ' - ' + feed.description"
+                  class="w-full h-auto block object-cover select-none transition-filter duration-300"
+                  [class.blur-[2px]]="scanStage() === 'scanning'"
+                  [class.brightness-75]="scanStage() === 'scanning'"
+                  [class.hidden]="cvMode() !== 'normal'"
+                  (load)="onImageLoaded(feed.id, $event)"
+                />
+
+                <!-- Dynamic Processing Canvas for Real-Time CV Pipeline -->
+                <canvas
+                  [id]="'cv-canvas-' + feed.id"
+                  class="w-full h-auto block object-cover select-none"
+                  [class.hidden]="cvMode() === 'normal'"
+                ></canvas>
+
+                <!-- Laser scanning visual effect -->
+                @if (scanStage() === 'scanning') {
+                  <div class="absolute inset-0 w-full h-[3px] bg-brand-500 opacity-80 shadow-[0_0_15px_#6366f1] animate-scan select-none"></div>
+                  <!-- Active Scanning overlay text -->
+                  <div class="absolute inset-0 flex items-center justify-center pointer-events-none select-none">
+                    <div class="bg-slate-950/80 text-amber-400 border border-amber-500/30 font-semibold text-xs tracking-widest uppercase px-4 py-2 rounded-lg flex items-center gap-2 shadow-2xl">
+                      <svg class="animate-spin h-4 w-4" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                      </svg>
+                      Extracting Spatial Signatures
+                    </div>
+                  </div>
+                }
+
+                @if (scanStage() === 'complete') {
+                  <!-- Overlay canvas container -->
+                  <div class="absolute inset-0 w-full h-full pointer-events-none">
+                    @for (detection of feed.detections; track detection.id) {
+                      @if (shouldShowDetection(detection)) {
+                        <!-- Bounding Box -->
+                        <div
+                          class="absolute border-2 rounded transition-all pointer-events-auto cursor-pointer"
+                          [class.border-cyan-500]="detection.class === 'microwave'"
+                          [class.shadow-[0_0_12px_rgba(6,182,212,0.3)]]="detection.class === 'microwave' || hoveredDetection()?.id === detection.id"
+                          [class.border-emerald-500]="detection.class === 'user'"
+                          [class.shadow-[0_0_12px_rgba(16,185,129,0.3)]]="detection.class === 'user'"
+                          [class.border-amber-500]="detection.class === 'queue'"
+                          [class.shadow-[0_0_12px_rgba(245,158,11,0.3)]]="detection.class === 'queue'"
+                          [class.border-slate-400]="detection.class === 'bystander'"
+                          [class.opacity-50]="hoveredDetection() && hoveredDetection()?.id !== detection.id && hoveredDetection()?.matchedId !== detection.matchedId"
+                          [class.scale-[1.01]]="hoveredDetection()?.id === detection.id"
+                          [style.left.%]="detection.box.x"
+                          [style.top.%]="detection.box.y"
+                          [style.width.%]="detection.box.width"
+                          [style.height.%]="detection.box.height"
+                          (mouseenter)="hoveredDetection.set(detection)"
+                          (mouseleave)="hoveredDetection.set(null)"
+                          (click)="selectDetection(detection)"
+                        >
+                          <!-- Label Anchor -->
+                          <span
+                            class="absolute top-0 left-0 -translate-y-full text-[9px] font-bold text-white px-1 py-0.5 rounded-tr rounded-bl whitespace-nowrap uppercase tracking-wide select-none"
+                            [class.bg-cyan-600]="detection.class === 'microwave'"
+                            [class.bg-emerald-600]="detection.class === 'user'"
+                            [class.bg-amber-600]="detection.class === 'queue'"
+                            [class.bg-slate-600]="detection.class === 'bystander'"
+                          >
+                            {{ detection.label }}
+                            @if (detection.confidence) {
+                              ({{ (detection.confidence * 100).toFixed(0) }}%)
+                            }
+                          </span>
+                        </div>
+                      }
+                    }
+                  </div>
+                }
+              </div>
+
+              <!-- Feed Stats Bar -->
+              <div class="px-4 py-3 bg-slate-900 border-t border-slate-800 text-xs text-slate-400 flex flex-wrap gap-x-4 gap-y-2 justify-between">
+                <span class="italic max-w-[250px]">{{ feed.description }}</span>
+                <div class="flex items-center gap-3">
+                  <span class="flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-cyan-500"></span>
+                    MWs: {{ countByCategory(feed, 'microwave') }}
+                  </span>
+                  <span class="flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                    Cooking: {{ countByCategory(feed, 'user') }}
+                  </span>
+                  <span class="flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                    Queue: {{ countByCategory(feed, 'queue') }}
+                  </span>
+                </div>
+              </div>
+
+            </div>
+          }
+        }
+      </div>
+
+      <!-- Spatial Target Details card -->
+      @if (selectedDetection(); as det) {
+        <div class="bg-gradient-to-r from-slate-900 to-slate-950 border-l-4 border-brand-500 border-t border-r border-b border-slate-805 rounded-xl p-5 shadow-2xl relative overflow-hidden transition-all">
+          <button (click)="selectedDetection.set(null)" class="absolute top-4 right-4 text-slate-400 hover:text-slate-200">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+            </svg>
+          </button>
+
+          <h4 class="text-xs uppercase tracking-widest text-brand-400 font-semibold mb-1">Telemetry Focus</h4>
+          <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
+            {{ det.label }}
+            <span class="text-xs font-mono font-normal px-2 py-0.5 rounded border" [class]="getBadgeClass(det.class)">
+              {{ det.class }}
+            </span>
+          </h3>
+
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-3">
+            <div>
+              <span class="text-[10px] text-slate-500 block">DETECTION ID</span>
+              <span class="text-xs text-slate-300 font-mono">{{ det.id }}</span>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 block">CONFIDENCE METRIC</span>
+              <span class="text-xs text-slate-200 font-medium text-emerald-400 font-mono">{{ (det.confidence * 100).toFixed(1) }}%</span>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 block">DYNAMIC POSITION</span>
+              <span class="text-xs text-slate-300 font-mono">X: {{ det.box.x }}% / Y: {{ det.box.y }}%</span>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 block">LINKED IDENTIFIER</span>
+              <span class="text-xs text-slate-300 font-mono text-brand-300">{{ det.matchedId || 'N/A' }}</span>
+            </div>
+          </div>
+
+          <div class="mt-4 p-3 bg-slate-950/60 rounded border border-slate-850 text-xs text-slate-300">
+            <span class="font-semibold text-slate-400">Contextual Logs:</span> {{ det.details }}
+          </div>
+
+          <!-- Dynamic Real-Time Pixel Extraction Telemetry -->
+          @let f1Telem = feedTelemetry()['feed-1']?.boxAnalytics?.[det.id];
+          @let f2Telem = feedTelemetry()['feed-2']?.boxAnalytics?.[det.id];
+          @let selectedTelem = f1Telem || f2Telem;
+
+          @if (selectedTelem) {
+            <div class="mt-4 p-3 bg-slate-900 border border-slate-800 rounded-lg flex flex-col md:flex-row md:items-center md:justify-between gap-3 animate-fade-in">
+              <div class="flex items-center space-x-3">
+                <div class="w-8 h-8 rounded border border-slate-700 shadow flex-shrink-0" [style.background-color]="selectedTelem.rgb"></div>
+                <div>
+                  <span class="text-[9px] text-slate-400 block uppercase font-bold tracking-wider">Sub-Matrix RGB Hue</span>
+                  <span class="text-xs text-slate-200 font-mono font-bold">{{ selectedTelem.rgb }} ({{ selectedTelem.hex }})</span>
+                </div>
+              </div>
+              <div class="flex flex-col md:items-end">
+                <span class="text-[9px] text-slate-400 block uppercase font-bold tracking-wider">Extract Luminosity (YIQ)</span>
+                <span class="text-xs text-brand-300 font-mono font-bold">
+                  {{ selectedTelem.luminance }} <span class="text-slate-500 font-normal">/ 255</span>
+                </span>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+    </div>
+
+    <!-- RIGHT SIDE: Global Fusion Analysis Reports (xl:col-span-4) -->
+    <div class="xl:col-span-4 flex flex-col space-y-6">
+
+      <!-- Live Metrics Dashboard -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-2xl flex flex-col space-y-5">
+        <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+          <span class="p-1 rounded bg-brand-500/10 text-brand-400">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v16.5H20.25M16.5 12l-2.25 2.25m-2.25-4.5L9.75 12l2.25-2.25" />
+            </svg>
+          </span>
+          Integrated Spatial Fusion
+        </h3>
+
+        <!-- Large Key Performance Stat blocks -->
+        <div class="grid grid-cols-2 gap-4">
+          <div class="bg-slate-950 p-4 border border-slate-800 rounded-xl relative overflow-hidden">
+            <span class="text-[10px] text-slate-400 font-semibold block uppercase">MICROWAVES IN USE</span>
+            <div class="mt-1 flex items-baseline gap-2">
+              <span class="text-2xl font-extrabold text-cyan-400 font-mono">{{ analysis().activeMicrowaves }}</span>
+              <span class="text-slate-500 text-xs">/ {{ analysis().totalMicrowaves }}</span>
+            </div>
+            <!-- Progress indicator -->
+            <div class="w-full bg-slate-800 rounded-full h-1 mt-3">
+              <div class="bg-cyan-400 h-1 rounded-full transition-all" [style.width.%]="(analysis().activeMicrowaves / analysis().totalMicrowaves) * 100"></div>
+            </div>
+          </div>
+
+          <div class="bg-slate-950 p-4 border border-slate-800 rounded-xl relative overflow-hidden">
+            <span class="text-[10px] text-slate-400 font-semibold block uppercase">WAITING IN QUEUE</span>
+            <div class="mt-1 flex items-baseline gap-1">
+              <span class="text-2xl font-extrabold text-amber-500 font-mono">{{ analysis().waitingInLineCount }}</span>
+              <span class="text-slate-500 text-xs">people</span>
+            </div>
+            <div class="w-full bg-slate-800 rounded-full h-1 mt-3">
+              <div class="bg-amber-500 h-1 font-mono rounded-full transition-all" [style.width.%]="(analysis().waitingInLineCount / 4) * 100"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Wait Time Report banner -->
+        <div class="bg-slate-950 border border-slate-850 rounded-xl p-4 flex items-center justify-between">
+          <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-lg bg-orange-500/10 text-orange-400 border border-orange-500/10 flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <div>
+              <span class="text-[10px] text-slate-500 block uppercase">Est. Bottleneck Wait</span>
+              <span class="text-sm font-bold text-white font-mono">
+                ~{{ analysis().estimatedWaitTimeMinutes }} minutes
+              </span>
+            </div>
+          </div>
+          <span class="text-[10px] bg-slate-800 text-slate-300 font-semibold px-2 py-1 rounded">
+            Bottleneck: Low-Mid
+          </span>
+        </div>
+
+        <!-- Active Timer Display if Cooking is happening -->
+        @if (activeCookingTimer() !== null) {
+          <div class="bg-emerald-950/20 border border-emerald-500/20 rounded-xl p-4 flex items-center justify-between animate-pulse">
+            <div class="flex items-center space-x-3">
+              <div class="w-2.5 h-2.5 rounded-full bg-emerald-500"></div>
+              <div>
+                <span class="text-[10px] text-emerald-400 block uppercase font-bold tracking-wider">Active Cooking Simulation</span>
+                @if (currentScenario() === 'initial') {
+                  <span class="text-xs text-slate-300">Bob's Lunch gets warm...</span>
+                } @else {
+                  <span class="text-xs text-slate-300">Alice's Soup starts boiling...</span>
+                }
+              </div>
+            </div>
+            <span class="text-base font-extrabold font-mono text-emerald-400 bg-emerald-955 border border-emerald-500/30 px-3 py-1 rounded">
+              {{ activeCookingTimer() }}s
+            </span>
+          </div>
+        }
+      </div>
+
+      <!-- CROSS-CAMERA SPATIAL DE-DUPLICATION CORRELATION CARD -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-2xl flex flex-col space-y-4">
+        <div>
+          <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+            <span class="p-1 rounded bg-indigo-500/10 text-indigo-400">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.7 48.678 48.678 0 00-7.324 0 4.006 4.006 0 00-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3l-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.7 48.656 48.656 0 007.324 0 4.006 4.006 0 003.7-3.7c.017-.22.032-.441.046-.662M4.5 12l3 3m-3-3l-3 3" />
+              </svg>
+            </span>
+            Cross-Angle Correlation
+          </h3>
+          <p class="text-[11px] text-slate-400 mt-1 font-sans">
+            Matching duplicate detections across Camera 1 & 2 to prevent double-counting of human subjects.
+          </p>
+        </div>
+
+        <div class="space-y-2.5 max-h-[250px] overflow-y-auto pr-1">
+          @for (corr of analysis().crossCameraCorrelations; track corr.feed1Id + corr.feed2Id) {
+            <div
+              (mouseenter)="hoveredDetection.set({id: corr.feed1Id, class: 'queue', label: 'Match Target', confidence: corr.correlationConfidence/100, box: {x:0, y:0, width:0, height:0}, matchedId: corr.feed1Id.replace('f1', 'person').replace('f2', 'person')})"
+              (mouseleave)="hoveredDetection.set(null)"
+              class="bg-slate-950/80 p-3 rounded-xl border border-slate-850 hover:border-slate-700 transition-all flex flex-col space-y-1.5"
+            >
+              <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-1.5 text-xs text-slate-300 font-mono">
+                  <span class="text-cyan-400">{{ corr.feed1Id }}</span>
+                  <span class="text-slate-600">⇄</span>
+                  <span class="text-cyan-400">{{ corr.feed2Id }}</span>
+                  <span class="text-slate-500 font-sans text-[10px] ml-1 px-1.5 rounded bg-slate-900 border border-slate-800">
+                    {{ corr.class }}
+                  </span>
+                </div>
+                <span class="text-[10px] text-emerald-400 font-bold bg-emerald-950/30 px-1.5 py-0.5 rounded border border-emerald-900/30 font-mono">
+                  {{ corr.correlationConfidence }}% Fit
+                </span>
+              </div>
+              <p class="text-[11px] text-slate-400 font-sans italic leading-relaxed">
+                {{ corr.reason }}
+              </p>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- SIMULATION CONTROLLER ORCHESTRATOR PANEL -->
+      <div class="bg-gradient-to-br from-slate-900 to-indigo-950/50 border border-brand-500/20 rounded-2xl p-5 shadow-2xl flex flex-col space-y-4">
+        <div>
+          <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+            <span class="p-1 rounded bg-brand-500/10 text-brand-400">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.59 14.37a6 6 0 01-5.84 7.38v-4.8m5.84-2.58a14.98 14.98 0 006.16-12.12A14.98 14.98 0 009.631 8.41m5.96 5.96a14.966 14.966 0 01-12.01 6.16m12.01-6.16l-3.86-3.86m0 0a14.98 14.98 0 01-6.16-12.12A14.98 14.98 0 0012.37 9.63m-3.86 3.86l3.86-3.86m-3.86 3.86l-3.86-3.86" />
+              </svg>
+            </span>
+            Real-time Queue Simulation
+          </h3>
+          <p class="text-[11px] text-slate-450 mt-1 font-sans">
+            Toggle microwave events to watch the spatial analysis correlate queues in real-time.
+          </p>
+        </div>
+
+        <!-- Simulation flow buttons -->
+        <div class="flex flex-col space-y-2.5">
+          <!-- State 1: Bob Cooking -->
+          <button
+            (click)="selectScenario('initial')"
+            [class]="currentScenario() === 'initial' ? 'border-brand-500 bg-brand-500/10 text-white font-medium shadow-lg shadow-brand-505/10' : 'border-slate-800 hover:border-slate-700 bg-slate-950/50 text-slate-300'"
+            class="px-4 py-3 rounded-xl border text-xs text-left transition-all flex items-center justify-between"
+          >
+            <div>
+              <span class="block font-bold">1. Microwave Cooking Active</span>
+              <span class="text-[10px] text-slate-400 font-normal">Bob operations. Alice (#1) & Charlie (#2) wait.</span>
+            </div>
+            <span class="w-2 h-2 rounded-full" [class]="currentScenario() === 'initial' ? 'bg-brand-500' : 'bg-slate-700'"></span>
+          </button>
+
+          <!-- State 2: Bob finishes, Alice loads -->
+          <button
+            (click)="selectScenario('transition')"
+            [class]="currentScenario() === 'transition' ? 'border-brand-500 bg-brand-500/10 text-white font-medium shadow-lg shadow-brand-505/10' : 'border-slate-800 hover:border-slate-700 bg-slate-950/50 text-slate-300'"
+            class="px-4 py-3 rounded-xl border text-xs text-left transition-all flex items-center justify-between"
+          >
+            <div>
+              <span class="block font-bold">2. Trigger Microwave Sound & Step Up</span>
+              <span class="text-[10px] text-slate-400 font-normal">Bob finishes cooking. Alice opens microwave to load.</span>
+            </div>
+            <span class="w-2 h-2 rounded-full" [class]="currentScenario() === 'transition' ? 'bg-brand-500' : 'bg-slate-700'"></span>
+          </button>
+
+          <!-- State 3: Alice Cooks, Diana enters -->
+          <button
+            (click)="selectScenario('scenario-2')"
+            [class]="currentScenario() === 'scenario-2' ? 'border-brand-500 bg-brand-500/10 text-white font-medium shadow-lg shadow-brand-505/10' : 'border-slate-800 hover:border-slate-700 bg-slate-950/50 text-slate-300'"
+            class="px-4 py-3 rounded-xl border text-xs text-left transition-all flex items-center justify-between"
+          >
+            <div>
+              <span class="block font-bold">3. Alice starts Cooking / Queue updates</span>
+              <span class="text-[10px] text-slate-400 font-normal">Charlie advances to #1. Diana joins the queue behind him.</span>
+            </div>
+            <span class="w-2 h-2 rounded-full" [class]="currentScenario() === 'scenario-2' ? 'bg-brand-500' : 'bg-slate-700'"></span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+</div>
